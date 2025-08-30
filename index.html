@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SchoolHub</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+<style>
+body{margin:0;font-family:'Cairo',sans-serif;background:#f0f4f8;color:#0f1724;}
+header{padding:16px;text-align:center;font-size:24px;font-weight:700;background:#4ECDC4;color:#fff;}
+.card{background:#fff;border-radius:16px;padding:20px;margin:16px auto;max-width:1000px;box-shadow:0 8px 25px rgba(0,0,0,0.1);}
+.btn{padding:14px 20px;border:none;border-radius:12px;color:#fff;font-weight:700;cursor:pointer;margin:6px;display:inline-flex;align-items:center;gap:12px;font-size:20px;transition:0.3s;width:100%;}
+.btn:hover{opacity:0.85;}
+.grid{display:grid;grid-template-columns:1fr;gap:14px;}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+th,td{border:1px solid #ddd;padding:8px;text-align:center;}
+th{background:#f4f4f4;}
+.hidden{display:none;}
+.notification{position:fixed;top:16px;right:16px;background:#4ECDC4;color:#fff;padding:12px 20px;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,0.2);display:none;z-index:9999;}
+</style>
+</head>
+<body>
+<header>SchoolHub 📚</header>
+<div class="notification" id="notify"></div>
+<main>
+<!-- الصفحة الرئيسية -->
+<div id="mainPage" class="card">
+<h2 style="text-align:center;">اختر وضعك</h2>
+<button id="btnTeacher" class="btn" style="background:#1a535c;"><i class="fa fa-chalkboard-teacher"></i> الأستاذ</button>
+<button id="btnStudent" class="btn" style="background:#4ECDC4;"><i class="fa fa-user-graduate"></i> التلميذ</button>
+</div>
+
+<!-- الأقسام لكل مادة ستنشأ هنا -->
+<div id="teacherContainer" class="hidden"></div>
+<div id="studentContainer" class="hidden"></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script>
+// Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyADxy16wsWsJel0-hJiWHOvNX0f-kQ_vfw",
+  authDomain: "wahoum2009.firebaseapp.com",
+  projectId: "wahoum2009",
+  storageBucket: "wahoum2009.firebasestorage.app",
+  messagingSenderId: "901798138717",
+  appId: "1:901798138717:web:a949e68e3f151bcdd98eb4"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// بيانات
+const teacherPasswords = {'عربية':'200901','فرنسية':'200902','إنجليزية':'200903','رياضيات':'200904','رياضة':'200905','فيزياء':'200906','علوم':'200907','اجتماعيات':'200908','تربية إسلامية':'200909'};
+const subjectColors = {'عربية':'#FF6B6B','فرنسية':'#4ECDC4','إنجليزية':'#1A535C','رياضيات':'#FFD93D','رياضة':'#FF9F1C','فيزياء':'#6A0572','علوم':'#1982C4','اجتماعيات':'#8AC926','تربية إسلامية':'#FF6F91'};
+const subjectIcons = {'عربية':'fa-book-open','فرنسية':'fa-book','إنجليزية':'fa-book','رياضيات':'fa-square-root-variable','رياضة':'fa-basketball','فيزياء':'fa-atom','علوم':'fa-flask','اجتماعيات':'fa-globe','تربية إسلامية':'fa-mosque'};
+
+const mainPage = document.getElementById('mainPage');
+const teacherContainer = document.getElementById('teacherContainer');
+const studentContainer = document.getElementById('studentContainer');
+const notify=document.getElementById('notify');
+
+function showNotification(msg){
+  notify.textContent=msg;
+  notify.style.display='block';
+  setTimeout(()=>{notify.style.display='none';},3000);
+}
+
+// زر العودة للصفحة الرئيسية
+function createBackButton(container){
+  const btn=document.createElement('button');
+  btn.className='btn';
+  btn.style.background='#6c757d';
+  btn.innerHTML='<i class="fa fa-arrow-left"></i> العودة للرئيسية';
+  btn.addEventListener('click',()=>{
+    container.classList.add('hidden');
+    mainPage.classList.remove('hidden');
+  });
+  container.prepend(btn);
+}
+
+// عند اختيار الأستاذ
+document.getElementById('btnTeacher').addEventListener('click',()=>{
+  mainPage.classList.add('hidden');
+  teacherContainer.classList.remove('hidden');
+  teacherContainer.innerHTML='';
+  createBackButton(teacherContainer);
+  const h2=document.createElement('h2');
+  h2.textContent='اختر المادة (مع كلمة السر)';
+  teacherContainer.appendChild(h2);
+
+  for(const sub in teacherPasswords){
+    const btn=document.createElement('button');
+    btn.className='btn';
+    btn.style.background=subjectColors[sub];
+    btn.innerHTML=`<i class="fa ${subjectIcons[sub]}"></i> ${sub}`;
+    btn.addEventListener('click',()=>{
+      const pw=prompt('ادخل كلمة السر للمادة: '+sub);
+      if(pw===teacherPasswords[sub]) showTeacherSubject(sub);
+      else alert('كلمة السر خاطئة!');
+    });
+    teacherContainer.appendChild(btn);
+  }
+});
+
+// عند اختيار التلميذ
+document.getElementById('btnStudent').addEventListener('click',()=>{
+  mainPage.classList.add('hidden');
+  studentContainer.classList.remove('hidden');
+  studentContainer.innerHTML='';
+  createBackButton(studentContainer);
+  const h2=document.createElement('h2');
+  h2.textContent='المواد';
+  studentContainer.appendChild(h2);
+
+  for(const sub in subjectColors){
+    const btn=document.createElement('button');
+    btn.className='btn';
+    btn.style.background=subjectColors[sub];
+    btn.innerHTML=`<i class="fa ${subjectIcons[sub]}"></i> ${sub}`;
+    btn.addEventListener('click',()=>{ showStudentSubject(sub); });
+    studentContainer.appendChild(btn);
+  }
+});
+
+// صفحة مادة الأستاذ مع إضافة عناصر
+function showTeacherSubject(sub){
+  teacherContainer.innerHTML='';
+  createBackButton(teacherContainer);
+  const h2=document.createElement('h2');
+  h2.textContent=sub;
+  teacherContainer.appendChild(h2);
+
+  const formDiv=document.createElement('div');
+  formDiv.className='card';
+  formDiv.innerHTML=`
+    <label>اختر النوع:</label>
+    <select id="typeSelect">
+      <option value="تمارين">تمارين</option>
+      <option value="فروض">فروض</option>
+      <option value="دروس">دروس</option>
+    </select>
+    <label>الاسم:</label>
+    <input type="text" id="nameInput" placeholder="أدخل الاسم">
+    <label>اليوم:</label>
+    <input type="text" id="dayInput" placeholder="مثال: الاثنين">
+    <label>الساعة:</label>
+    <input type="text" id="timeInput" placeholder="مثال: 10:00">
+    <button id="saveBtn" class="btn" style="background:#1a535c;">حفظ</button>
+    <button id="deleteBtn" class="btn" style="background:#e53935;">حذف آخر عنصر</button>
+  `;
+  teacherContainer.appendChild(formDiv);
+
+  const saveBtn=formDiv.querySelector('#saveBtn');
+  const deleteBtn=formDiv.querySelector('#deleteBtn');
+
+  saveBtn.addEventListener('click',()=>{
+    const type=formDiv.querySelector('#typeSelect').value;
+    const name=formDiv.querySelector('#nameInput').value;
+    const day=formDiv.querySelector('#dayInput').value;
+    const time=formDiv.querySelector('#timeInput').value;
+    if(name===''){alert('أدخل الاسم'); return;}
+    db.collection(sub).add({type,name,day,time}).then(()=>{showNotification('تم الإضافة');});
+    formDiv.querySelector('#nameInput').value=''; formDiv.querySelector('#dayInput').value=''; formDiv.querySelector('#timeInput').value='';
+  });
+
+  deleteBtn.addEventListener('click',()=>{
+    db.collection(sub).orderBy('name','desc').limit(1).get().then(snapshot=>{
+      snapshot.forEach(doc=>{doc.ref.delete().then(()=>{showNotification('تم الحذف');});});
+    });
+  });
+}
+
+// صفحة مادة التلميذ مع الجدول
+function showStudentSubject(sub){
+  studentContainer.innerHTML='';
+  createBackButton(studentContainer);
+  const h2=document.createElement('h2');
+  h2.textContent=sub;
+  studentContainer.appendChild(h2);
+
+  const tableDiv=document.createElement('div');
+  tableDiv.id='studentDataTable';
+  studentContainer.appendChild(tableDiv);
+
+  db.collection(sub).onSnapshot(snapshot=>{
+    tableDiv.innerHTML='';
+    let html=`<table><thead><tr><th>النوع</th><th>الاسم</th><th>اليوم</th><th>الساعة</th></tr></thead><tbody>`;
+    snapshot.forEach(doc=>{
+      const data=doc.data();
+      html+=`<tr><td>${data.type}</td><td>${data.name}</td><td>${data.day||''}</td><td>${data.time||''}</td></tr>`;
+    });
+    html+='</tbody></table>';
+    tableDiv.innerHTML=html;
+  });
+}
+</script>
+</body>
+</html>
